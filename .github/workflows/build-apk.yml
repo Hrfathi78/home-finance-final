@@ -8,6 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -31,15 +32,38 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract Android project
-        run: unzip -o home-finance-project.zip -d project
+      - name: Find and extract project ZIP
+        run: |
+          ZIP_FILE="$(find . -type f -name 'home-finance-project.zip' | head -n 1)"
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: home-finance-project.zip not found in repository"
+            find . -maxdepth 4 -type f
+            exit 1
+          fi
+
+          echo "ZIP found: $ZIP_FILE"
+          mkdir -p project
+          unzip -o "$ZIP_FILE" -d project
+
+      - name: Locate Android project
+        run: |
+          PROJECT_DIR="$(find project -type f -name settings.gradle -o -name settings.gradle.kts | head -n 1)"
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: Gradle project not found"
+            find project -maxdepth 5 -type f
+            exit 1
+          fi
+
+          PROJECT_DIR="$(dirname "$PROJECT_DIR")"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Android project found at: $PROJECT_DIR"
 
       - name: Build debug APK
-        working-directory: project
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --no-daemon -p "$PROJECT_DIR" :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: home-finance-apk
-          path: project/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
