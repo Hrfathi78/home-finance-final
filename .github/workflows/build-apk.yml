@@ -34,10 +34,10 @@ jobs:
 
       - name: Find and extract project ZIP
         run: |
-          ZIP_FILE="$(find . -type f -name 'home-finance-project.zip' | head -n 1)"
+          ZIP_FILE="$(find . -maxdepth 2 -type f -name '*.zip' ! -path './project/*' | head -n 1)"
 
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: home-finance-project.zip not found in repository"
+            echo "ERROR: No ZIP file found in repository"
             find . -maxdepth 4 -type f
             exit 1
           fi
